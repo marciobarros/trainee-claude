@@ -1,0 +1,337 @@
+{% extends "base.html" %}
+{% block title %}{{ group.name }}{% endblock %}
+{% block content %}
+<div class="group-detail__topbar">
+    <a href="{{ url_for('main.index') }}">&larr; Meus grupos de estudo</a>
+    <div class="toggles">
+        <form method="POST" action="{{ url_for('groups.set_show_seen', group_id=group.id) }}" class="show-uninterested-toggle">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label>
+                <div class="checkbox-wrapper">
+                    <input type="checkbox" name="show_seen" {% if show_seen %}checked{% endif %} onchange="this.form.requestSubmit()">
+                </div>
+                Visualizar<br/>já vistos
+            </label>
+        </form>
+        <form method="POST" action="{{ url_for('groups.set_show_uninterested', group_id=group.id) }}" class="show-uninterested-toggle">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label>
+                <div class="checkbox-wrapper">
+                    <input type="checkbox" name="show_uninterested" {% if show_uninterested %}checked{% endif %} onchange="this.form.requestSubmit()">
+                </div>
+                Visualizar<br/>sem interesse
+            </label>
+        </form>
+    </div>
+</div>
+
+<div class="group-detail__header">
+    <img class="group-detail__image" src="{{ url_for('static', filename=group.image_filename) }}" alt="{{ group.name }}">
+    <div>
+        <h1 class="group-detail__name">{{ group.name }}</h1>
+        {% if group.owner_id != current_user.id %}
+        <div class="group-detail__share-notice">
+            <span>Este painel foi compartilhado com você por {{ group.owner.name }}.</span>
+            <form method="POST" action="{{ url_for('groups.reject_share', group_id=group.id) }}"
+                  onsubmit="return confirm('Deixar de participar deste painel compartilhado?');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit">Rejeitar compartilhamento</button>
+            </form>
+        </div>
+        {% endif %}
+        <p class="group-detail__description">{{ group.description }}</p>
+    </div>
+</div>
+
+<div class="page-header">
+    <h2>Tópicos</h2>
+    <div class="page-header__actions">
+        {% if membership.can_write %}
+        <button type="button" class="button" onclick="document.getElementById('new-topic-modal').showModal()">Novo tópico</button>
+        {% endif %}
+        {% if group.owner_id == current_user.id %}
+        <button type="button" class="button" onclick="document.getElementById('share-group-modal').showModal()">Compartilhar</button>
+        <button type="button" class="button" onclick="document.getElementById('view-shares-modal').showModal()">Ver compartilhamentos</button>
+        {% endif %}
+    </div>
+</div>
+
+<div class="topic-grid">
+    {% for topic in group.topics %}
+    <div class="topic-card">
+        <div class="topic-card__header" style="background: {{ topic.color }};">
+            <h3 class="topic-card__title">{{ topic.name }}</h3>
+            {% if membership.can_write %}
+            <div class="topic-card__actions">
+                <button type="button" title="Adicionar item" aria-label="Adicionar item" onclick="document.getElementById('add-item-{{ topic.id }}').showModal()">+</button>
+                <button type="button" title="Editar tópico" aria-label="Editar tópico" onclick="document.getElementById('rename-topic-{{ topic.id }}').showModal()">✎</button>
+                <form method="POST" action="{{ url_for('groups.delete_topic', group_id=group.id, topic_id=topic.id) }}"
+                      onsubmit="return confirm('Remover o tópico {{ topic.name }} e todos os seus itens?');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" title="Remover tópico" aria-label="Remover tópico">✕</button>
+                </form>
+            </div>
+            {% endif %}
+        </div>
+        <div class="topic-card__body">
+            <ul class="item-list">
+                {% for item in topic.items if (show_uninterested or item.id not in not_interested_item_ids) and (show_seen or item.id not in seen_item_ids) %}
+                <li class="item-row">
+                    <div class="item-row__content">
+                        {% if item.youtube_id %}
+                        <a class="item-row__preview" href="{{ item.link }}" target="_blank" rel="noopener noreferrer">
+                            <img src="https://img.youtube.com/vi/{{ item.youtube_id }}/hqdefault.jpg" alt="{{ item.name }}" loading="lazy">
+                            <span class="item-row__preview-play">&#9658;</span>
+                        </a>
+                        {% else %}
+                        <a class="item-row__preview" href="{{ item.link }}" target="_blank" rel="noopener noreferrer">
+                            <img src="{{ url_for('static', filename='img/study-placeholder.svg') }}" alt="{{ item.name }}" loading="lazy">
+                        </a>
+                        {% endif %}
+                        <div class="item-row__info">
+                            <div class="item-row__name">
+                                <a href="{{ item.link }}" target="_blank" rel="noopener noreferrer">{{ item.name }}</a>
+                                {% if item.id in seen_item_ids %}
+                                <span class="item-row__seen-badge">visto</span>
+                                {% endif %}
+                                {% if item.id in not_interested_item_ids %}
+                                <span class="item-row__not-interested-badge">sem interesse</span>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <details class="item-menu">
+                            <summary title="Mais opções" aria-label="Mais opções">⋮</summary>
+                            <div class="item-menu__content">
+                                {% if item.id in seen_item_ids %}
+                                <form method="POST" action="{{ url_for('groups.mark_item_unseen', group_id=group.id, item_id=item.id) }}">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit">Marcar como não visto</button>
+                                </form>
+                                {% else %}
+                                <form method="POST" action="{{ url_for('groups.mark_item_seen', group_id=group.id, item_id=item.id) }}">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit">Marcar como visto</button>
+                                </form>
+                                {% endif %}
+
+                                {% if item.id in not_interested_item_ids %}
+                                <form method="POST" action="{{ url_for('groups.mark_item_interested', group_id=group.id, item_id=item.id) }}">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit">Marcar como interessante</button>
+                                </form>
+                                {% else %}
+                                <form method="POST" action="{{ url_for('groups.mark_item_not_interested', group_id=group.id, item_id=item.id) }}">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit">Marcar sem interesse</button>
+                                </form>
+                                {% endif %}
+
+                                {% if membership.can_write %}
+                                <button type="button" onclick="document.getElementById('edit-item-{{ item.id }}').showModal()">✎ Editar item</button>
+
+                                <form method="POST" action="{{ url_for('groups.delete_item', group_id=group.id, item_id=item.id) }}"
+                                      onsubmit="return confirm('Remover o item {{ item.name }}?');">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit">✕ Remover</button>
+                                </form>
+
+                                {% if group.topics|length > 1 %}
+                                <form method="POST" action="{{ url_for('groups.move_item_to_topic', group_id=group.id, item_id=item.id) }}">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <select name="topic_id" onchange="this.form.requestSubmit()">
+                                        <option value="">Mover para...</option>
+                                        {% for other_topic in group.topics %}
+                                            {% if other_topic.id != topic.id %}
+                                            <option value="{{ other_topic.id }}">{{ other_topic.name }}</option>
+                                            {% endif %}
+                                        {% endfor %}
+                                    </select>
+                                </form>
+                                {% endif %}
+
+                                <form method="POST" action="{{ url_for('groups.move_item', group_id=group.id, item_id=item.id) }}">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <input type="hidden" name="direction" value="up">
+                                    <button type="submit">▲ Mover para cima</button>
+                                </form>
+                                <form method="POST" action="{{ url_for('groups.move_item', group_id=group.id, item_id=item.id) }}">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <input type="hidden" name="direction" value="down">
+                                    <button type="submit">▼ Mover para baixo</button>
+                                </form>
+                                {% endif %}
+                            </div>
+                        </details>
+                    </div>
+                </li>
+                {% else %}
+                <li>Nenhum item neste tópico ainda.</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+    {% else %}
+    <p>Este grupo ainda não tem tópicos.</p>
+    {% endfor %}
+</div>
+
+{% if group.owner_id == current_user.id %}
+<dialog id="share-group-modal" class="modal">
+    <h3>Compartilhar painel</h3>
+    <form method="POST" action="{{ url_for('groups.share_group', group_id=group.id) }}">
+        {{ share_form.hidden_tag() }}
+        <p>
+            {{ share_form.email.label }}<br>
+            {{ share_form.email(size=30, placeholder="usuario@exemplo.com") }}
+            {% for error in share_form.email.errors %}<span class="error">{{ error }}</span><br>{% endfor %}
+        </p>
+        <p>
+            <label>
+                {{ share_form.can_write() }}
+                {{ share_form.can_write.label }}
+            </label>
+            {% for error in share_form.can_write.errors %}<span class="error">{{ error }}</span><br>{% endfor %}
+        </p>
+        <div class="modal__actions">
+            <button type="button" onclick="this.closest('dialog').close()">Cancelar</button>
+            {{ share_form.submit() }}
+        </div>
+    </form>
+</dialog>
+
+<dialog id="view-shares-modal" class="modal modal--wide">
+    <h3>Compartilhamentos</h3>
+    {% if shares %}
+    <table class="shares-table">
+        <thead>
+            <tr>
+                <th>Usuário</th>
+                <th>Escrita</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for share in shares %}
+            <tr>
+                <td>{{ share.user.name }}<br><span class="shares-table__email">{{ share.user.email }}</span></td>
+                <td>{{ "Sim" if share.can_write else "Não" }}</td>
+                <td>
+                    <form method="POST" action="{{ url_for('groups.revoke_share', group_id=group.id, user_id=share.user_id) }}"
+                          onsubmit="return confirm('Cancelar o compartilhamento com {{ share.user.name }}?');">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit">Cancelar compartilhamento</button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p>Este painel ainda não foi compartilhado com ninguém.</p>
+    {% endif %}
+    <div class="modal__actions">
+        <button type="button" onclick="this.closest('dialog').close()">Fechar</button>
+    </div>
+</dialog>
+{% endif %}
+
+{% if membership.can_write %}
+<dialog id="new-topic-modal" class="modal">
+    <h3>Novo tópico</h3>
+    <form method="POST" action="{{ url_for('groups.create_topic', group_id=group.id) }}">
+        {{ topic_form.hidden_tag() }}
+        <p>
+            {{ topic_form.name.label }}<br>
+            {{ topic_form.name(size=30, maxlength=120) }}
+            {% for error in topic_form.name.errors %}<span class="error">{{ error }}</span><br>{% endfor %}
+        </p>
+        <p>
+            {{ topic_form.color.label }}<br>
+            {{ topic_form.color(type="color") }}
+            {% for error in topic_form.color.errors %}<span class="error">{{ error }}</span><br>{% endfor %}
+        </p>
+        <div class="modal__actions">
+            <button type="button" onclick="this.closest('dialog').close()">Cancelar</button>
+            {{ topic_form.submit() }}
+        </div>
+    </form>
+</dialog>
+
+{% for topic in group.topics %}
+<dialog id="rename-topic-{{ topic.id }}" class="modal">
+    <h3>Editar tópico</h3>
+    <form method="POST" action="{{ url_for('groups.rename_topic', group_id=group.id, topic_id=topic.id) }}">
+        {{ rename_forms[topic.id].hidden_tag() }}
+        <p>
+            {{ rename_forms[topic.id].name.label }}<br>
+            {{ rename_forms[topic.id].name(size=30, maxlength=120) }}
+            {% for error in rename_forms[topic.id].name.errors %}<span class="error">{{ error }}</span><br>{% endfor %}
+        </p>
+        <p>
+            {{ rename_forms[topic.id].color.label }}<br>
+            {{ rename_forms[topic.id].color(type="color") }}
+            {% for error in rename_forms[topic.id].color.errors %}<span class="error">{{ error }}</span><br>{% endfor %}
+        </p>
+        <div class="modal__actions">
+            <button type="button" onclick="this.closest('dialog').close()">Cancelar</button>
+            {{ rename_forms[topic.id].submit() }}
+        </div>
+    </form>
+</dialog>
+
+<dialog id="add-item-{{ topic.id }}" class="modal">
+    <h3>Adicionar item em {{ topic.name }}</h3>
+    <form method="POST" action="{{ url_for('groups.create_item', group_id=group.id, topic_id=topic.id) }}">
+        {{ item_forms[topic.id].hidden_tag() }}
+        <p>
+            {{ item_forms[topic.id].name.label }}<br>
+            {{ item_forms[topic.id].name(size=30, maxlength=80) }}
+            {% for error in item_forms[topic.id].name.errors %}<span class="error">{{ error }}</span><br>{% endfor %}
+        </p>
+        <p>
+            {{ item_forms[topic.id].link.label }}<br>
+            {{ item_forms[topic.id].link(size=30, placeholder="https://...") }}
+            {% for error in item_forms[topic.id].link.errors %}<span class="error">{{ error }}</span><br>{% endfor %}
+        </p>
+        <div class="modal__actions">
+            <button type="button" onclick="this.closest('dialog').close()">Cancelar</button>
+            {{ item_forms[topic.id].submit() }}
+        </div>
+    </form>
+</dialog>
+
+{% for item in topic.items %}
+<dialog id="edit-item-{{ item.id }}" class="modal">
+    <h3>Editar item</h3>
+    <form method="POST" action="{{ url_for('groups.edit_item', group_id=group.id, item_id=item.id) }}">
+        {{ edit_item_forms[item.id].hidden_tag() }}
+        <p>
+            {{ edit_item_forms[item.id].name.label }}<br>
+            {{ edit_item_forms[item.id].name(size=30, maxlength=80) }}
+            {% for error in edit_item_forms[item.id].name.errors %}<span class="error">{{ error }}</span><br>{% endfor %}
+        </p>
+        <p>
+            {{ edit_item_forms[item.id].link.label }}<br>
+            {{ edit_item_forms[item.id].link(size=30, placeholder="https://...") }}
+            {% for error in edit_item_forms[item.id].link.errors %}<span class="error">{{ error }}</span><br>{% endfor %}
+        </p>
+        <div class="modal__actions">
+            <button type="button" onclick="this.closest('dialog').close()">Cancelar</button>
+            {{ edit_item_forms[item.id].submit() }}
+        </div>
+    </form>
+</dialog>
+{% endfor %}
+{% endfor %}
+{% endif %}
+
+{% if open_modal %}
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+        var dialog = document.getElementById("{{ open_modal }}");
+        if (dialog) { dialog.showModal(); }
+    });
+</script>
+{% endif %}
+{% endblock %}

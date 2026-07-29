@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Início{% endblock %}
+{% block content %}
+<div class="page-header">
+    <h1>Meus grupos de estudo</h1>
+    <a class="button" href="{{ url_for('groups.create') }}">Novo grupo</a>
+</div>
+
+{% if groups %}
+<div class="group-grid">
+    {% for group in groups %}
+    <a class="group-card" href="{{ url_for('groups.view', group_id=group.id) }}">
+        <img class="group-card__image" src="{{ url_for('static', filename=group.image_filename) }}" alt="{{ group.name }}">
+        <div class="group-card__body">
+            <h2 class="group-card__name">{{ group.name }}</h2>
+            <p class="group-card__description">{{ group.description }}</p>
+        </div>
+    </a>
+    {% endfor %}
+</div>
+{% else %}
+<p>Você ainda não está inscrito em nenhum grupo de estudos.</p>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Novo grupo de estudos{% endblock %}
+{% block content %}
+<h1>Criar grupo de estudos</h1>
+<form method="POST" enctype="multipart/form-data" novalidate>
+    {{ form.hidden_tag() }}
+
+    <p>
+        {{ form.name.label }}<br>
+        {{ form.name(size=40, maxlength=80) }}
+        {% for error in form.name.errors %}<span class="error">{{ error }}</span><br>{% endfor %}
+    </p>
+
+    <p>
+        {{ form.description.label }}<br>
+        {{ form.description(rows=6, cols=50, maxlength=4096) }}
+        {% for error in form.description.errors %}<span class="error">{{ error }}</span><br>{% endfor %}
+    </p>
+
+    <p>
+        {{ form.image.label }}<br>
+        {{ form.image() }}
+        <br><small>PNG, até 200 Kb, no máximo 480x240 pixels.</small>
+        {% for error in form.image.errors %}<span class="error">{{ error }}</span><br>{% endfor %}
+    </p>
+
+    {{ form.submit() }}
+</form>
+<p><a href="{{ url_for('main.index') }}">Voltar</a></p>
+{% endblock %}
